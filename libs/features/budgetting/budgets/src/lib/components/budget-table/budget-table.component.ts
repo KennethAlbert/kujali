@@ -1,14 +1,11 @@
-import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
-import { MatTable, MatTableDataSource } from '@angular/material/table';
+import { Component, EventEmitter, Output, ViewChild, input, effect, inject } from '@angular/core';
+import { MatTableDataSource } from '@angular/material/table';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSort } from '@angular/material/sort';
 import { Router } from '@angular/router';
 
-import { SubSink } from 'subsink';
-import { Observable, tap } from 'rxjs';
-
-import { Budget, BudgetRecord } from '@app/model/finance/planning/budgets';
+import { Budget, BudgetRecord, BudgetStatus } from '@app/model/finance/planning/budgets';
 
 import { ShareBudgetModalComponent } from '../share-budget-modal/share-budget-modal.component';
 import { CreateBudgetModalComponent } from '../create-budget-modal/create-budget-modal.component';
@@ -19,13 +16,11 @@ import { ChildBudgetsModalComponent } from '../../modals/child-budgets-modal/chi
   templateUrl: './budget-table.component.html',
   styleUrls: ['./budget-table.component.scss'],
 })
-
 export class BudgetTableComponent {
 
-  private _sbS = new SubSink();
-
-  @Input() budgets$: Observable<{overview: BudgetRecord[], budgets: any[]}>;
-  @Input() canPromote = false;
+  // REFACTOR: Converted @Input to Signal Inputs
+  budgets = input.required<{overview: BudgetRecord[], budgets: any[]}>();
+  canPromote = input(false);
 
   @Output() doPromote: EventEmitter<void> = new EventEmitter();
 
@@ -38,22 +33,26 @@ export class BudgetTableComponent {
 
   overviewBudgets: BudgetRecord[] = [];
 
-  constructor(private _router$$: Router,
-              private _dialog: MatDialog,
-  ) { }
+  // REFACTOR: Use inject() instead of constructor args
+  private _router$$ = inject(Router);
+  private _dialog = inject(MatDialog);
 
-  ngOnInit(): void {
-    this._sbS.sink = this.budgets$.pipe(tap((o) => {
-      this.overviewBudgets = o.overview;
-      this.dataSource.data = o.budgets;
-    })).subscribe();
+  constructor() { 
+    // REFACTOR: Replaced SubSink/ngOnInit with effect()
+    effect(() => {
+      const data = this.budgets();
+      if (data) {
+        this.overviewBudgets = data.overview;
+        this.dataSource.data = data.budgets;
+      }
+    });
   }
 
-  /** 
- * Checks whether the user has access to a certain feature.
- * 
- * @TODO @IanOdhiambo9 - Please put proper access control architecture in place. 
- */
+  // ngOnInit removed as it is no longer needed for subscription
+
+  /** * Checks whether the user has access to a certain feature.
+   * * @TODO @IanOdhiambo9 - Please put proper access control architecture in place. 
+   */
   access(requested:any) 
   {  
     switch (requested) {
@@ -81,7 +80,8 @@ export class BudgetTableComponent {
   }
 
   promote() {
-    if (this.canPromote)
+    // REFACTOR: Access signal value with ()
+    if (this.canPromote())
       this.doPromote.emit();
   }
 
